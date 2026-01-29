@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="lo">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ລະບົບຈັດການບິນຂົນສົ່ງ</title>
+    <style>
+        :root { --primary: #25d366; --secondary: #34b7f1; --danger: #ff4757; --dark: #2f3542; }
+        body { font-family: 'Phetsarath OT', Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 15px; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        .step { display: none; }
+        .step.active { display: block; }
+        h2 { color: var(--dark); border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .form-group { margin-bottom: 12px; }
+        input, select, button { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #ddd; box-sizing: border-box; font-size: 16px; }
+        .tel-box { display: flex; align-items: center; gap: 5px; }
+        .prefix { background: #eee; padding: 12px; border-radius: 8px; border: 1px solid #ddd; font-weight: bold; }
+        button { cursor: pointer; border: none; font-weight: bold; transition: 0.3s; margin-top: 10px; }
+        .btn-next { background: var(--secondary); color: white; }
+        .btn-save { background: var(--primary); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .preview-img { width: 100%; max-height: 250px; object-fit: contain; margin: 10px 0; border-radius: 8px; display: none; border: 2px dashed #ccc; }
+        
+        /* ສ່ວນສະແດງຜົນທີ 3 */
+        .order-card { background: #fff; border: 1px solid #eee; padding: 15px; margin-top: 10px; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .order-header { display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .order-details { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #ccc; font-size: 14px; }
+        .order-details img { max-width: 100%; margin-top: 10px; border-radius: 5px; }
+        .action-btns { display: flex; gap: 5px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="step1" class="step active">
+        <h2>ສ່ວນທີ 1: ຂໍ້ມູນລູກຄ້າ</h2>
+        <div class="form-group"><input type="text" id="name" placeholder="ຊື່ລູກຄ້າ"></div>
+        <div class="form-group"><input type="number" id="qty" placeholder="ຈຳນວນ"></div>
+        <div class="form-group"><input type="text" id="color" placeholder="ສີ"></div>
+        <div class="form-group"><input type="text" id="transport" placeholder="ບໍລິສັດຂົນສົ່ງ"></div>
+        <div class="form-group"><input type="text" id="branch" placeholder="ສາຂາປາຍທາງ"></div>
+        <div class="form-group"><input type="text" id="province" placeholder="ແຂວງ"></div>
+        <div class="form-group">
+            <div class="tel-box">
+                <span class="prefix">85620</span>
+                <input type="number" id="tel" placeholder="XXXXXXXX">
+            </div>
+        </div>
+        <div class="form-group">
+            <select id="pay">
+                <option value="ໂອນ">ໂອນ</option>
+                <option value="ປາຍທາງ">ປາຍທາງ</option>
+            </select>
+        </div>
+        <button class="btn-next" onclick="next(2)">ຕໍ່ໄປສ່ວນທີ 2 ➔</button>
+    </div>
+
+    <div id="step2" class="step">
+        <h2>ສ່ວນທີ 2: ເພີ່ມຮູບພາບ (ບິນ)</h2>
+        <input type="file" id="file" accept="image/*" onchange="previewImg(event)">
+        <img id="pre" class="preview-img">
+        <button id="delImg" class="btn-danger" style="display:none;" onclick="clearImg()">ລົບຮູບ</button>
+        
+        <p id="upStatus" style="display:none; color:blue;">ກຳລັງອັບໂຫລດຮູບ...</p>
+        
+        <button class="btn-save" onclick="uploadImg()">ອັບໂຫລດ ແລະ ໄປສ່ວນທີ 3</button>
+        <button onclick="next(3)" style="background:#aaa; color:white;">ຂ້າມ (ບໍ່ມີຮູບ)</button>
+        <button onclick="next(1)">ກັບຄືນແກ້ໄຂສ່ວນທີ 1</button>
+    </div>
+
+    <div id="step3" class="step">
+        <h2>ສ່ວນທີ 3: ຂໍ້ມູນທັງໝົດ</h2>
+        <button class="btn-save" onclick="saveToApp()">💾 ບັນທຶກລົງແອັບ ແລະ ສົ່ງໄປ Google Sheet</button>
+        <button class="btn-next" style="background:#747d8c;" onclick="next(1)">+ ເພີ່ມລາຍການໃໝ່</button>
+        
+        <hr>
+        <h3>ລາຍການໃນລະບົບ:</h3>
+        <div id="displayList"></div>
+    </div>
+</div>
+
+<script>
+    const IMGBB_API = "1393c21ae79adff69f71e2ded17a0a4c";
+    const SHEET_URL = "https://script.google.com/macros/s/AKfycbwRkjdmtpKHMspgHv3Adut3wAA0zhF2MQAKa7wwfRYUVi_uD1gz2J3VU6qvwUqVsini6A/exec"; // ໃສ່ URL ຂອງ Google Apps Script ຂອງທ່ານ
+    let imgUrl = "";
+
+    function next(s) {
+        document.querySelectorAll('.step').forEach(d => d.classList.remove('active'));
+        document.getElementById('step' + s).classList.add('active');
+        if(s === 3) renderList();
+    }
+
+    function previewImg(e) {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (r) => {
+                const img = document.getElementById('pre');
+                img.src = r.target.result;
+                img.style.display = 'block';
+                document.getElementById('delImg').style.display = 'block';
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    function clearImg() {
+        document.getElementById('file').value = "";
+        document.getElementById('pre').style.display = 'none';
+        document.getElementById('delImg').style.display = 'none';
+        imgUrl = "";
+    }
+
+    async function uploadImg() {
+        const file = document.getElementById('file').files[0];
+        if (!file) return next(3);
+        
+        document.getElementById('upStatus').style.display = 'block';
+        let fd = new FormData();
+        fd.append("image", file);
+
+        try {
+            let res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API}`, { method: "POST", body: fd });
+            let data = await res.json();
+            if (data.success) {
+                imgUrl = data.data.url;
+                next(3);
+            }
+        } catch (err) { alert("Upload ຜິດພາດ!"); }
+        document.getElementById('upStatus').style.display = 'none';
+    }
+
+    function saveToApp() {
+        const obj = {
+            id: Date.now(),
+            name: document.getElementById('name').value,
+            qty: document.getElementById('qty').value,
+            color: document.getElementById('color').value,
+            transport: document.getElementById('transport').value,
+            branch: document.getElementById('branch').value,
+            province: document.getElementById('province').value,
+            tel: "85620" + document.getElementById('tel').value,
+            pay: document.getElementById('pay').value,
+            img: imgUrl
+        };
+
+        // ສົ່ງໄປ Google Sheets
+        fetch(SHEET_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify(obj) });
+
+        // ເກັບໃນ LocalStorage
+        let db = JSON.parse(localStorage.getItem('orders') || "[]");
+        db.push(obj);
+        localStorage.setItem('orders', JSON.stringify(db));
+
+        alert("ບັນທຶກສຳເລັດ!");
+        renderList();
+        clearForm();
+    }
+
+    function renderList() {
+        const db = JSON.parse(localStorage.getItem('orders') || "[]");
+        const div = document.getElementById('displayList');
+        div.innerHTML = db.map(i => `
+            <div class="order-card">
+                <div class="order-header" onclick="toggle(${i.id})">
+                    <b>👤 ${i.name}</b>
+                    <span>📞 ${i.tel}</span>
+                </div>
+                <div id="det-${i.id}" class="order-details">
+                    <p>ຈຳນວນ: ${i.qty} | ສີ: ${i.color}</p>
+                    <p>ຂົນສົ່ງ: ${i.transport} (${i.branch}, ${i.province})</p>
+                    <p>ຊຳລະ: ${i.pay}</p>
+                    ${i.img ? `<img src="${i.img}">` : '<p>ບໍ່ມີຮູບ</p>'}
+                    <div class="action-btns">
+                        <button class="btn-save" style="width:auto; padding:5px 10px;" onclick="sendWA('${i.tel}', '${i.img}')">💬 ແຈ້ງບິນ</button>
+                        <button class="btn-danger" style="width:auto; padding:5px 10px;" onclick="delItem(${i.id})">ລົບ</button>
+                    </div>
+                </div>
+            </div>
+        `).reverse().join('');
+    }
+
+    function toggle(id) {
+        const el = document.getElementById('det-' + id);
+        el.style.display = (el.style.display === 'block') ? 'none' : 'block';
+    }
+
+    function delItem(id) {
+        if(confirm('ຕ້ອງການລົບລາຍການນີ້?')) {
+            let db = JSON.parse(localStorage.getItem('orders') || "[]");
+            db = db.filter(item => item.id !== id);
+            localStorage.setItem('orders', JSON.stringify(db));
+            renderList();
+        }
+    }
+
+    function sendWA(tel, img) {
+        const msg = `ສະບາຍດີ, ນີ້ຄືບິນຂອງທ່ານ: ${img || 'ກຳລັງດຳເນີນການ'}`;
+        window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function clearForm() {
+        document.querySelectorAll('input').forEach(i => i.value = "");
+        clearImg();
+    }
+
+    window.onload = renderList;
+</script>
+
+</body>
+</html>
